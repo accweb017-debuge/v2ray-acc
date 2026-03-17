@@ -1,4 +1,4 @@
-name: V2Ray-Cloudflare-Tunnel
+name: V2Ray-VMess-Server
 on: 
   workflow_dispatch:
 
@@ -11,27 +11,21 @@ jobs:
 
       - name: Install v2ray and Cloudflared
         run: |
-          # 1. v2ray ကို တိုက်ရိုက် Install လုပ်ခြင်း
-          sudo apt-get update
-          sudo apt-get install -y curl
-          curl -L https://raw.githubusercontent.com/v2fly/fscript/master/install.sh | sudo bash || true
-          
-          # အကယ်၍ အပေါ်က script အလုပ်မလုပ်ရင် လက်နဲ့ manually ဆောက်မယ်
-          if ! command -v v2ray &> /dev/null; then
-            wget https://github.com/v2fly/v2ray-core/releases/latest/download/v2ray-linux-64.zip
-            sudo apt-get install -y unzip
-            unzip v2ray-linux-64.zip -d v2ray
-            sudo cp v2ray/v2ray /usr/local/bin/
-            sudo cp v2ray/geoip.dat /usr/local/bin/
-            sudo cp v2ray/geosite.dat /usr/local/bin/
-            sudo chmod +x /usr/local/bin/v2ray
-          fi
+          # 1. v2ray Core ကို တိုက်ရိုက် Download ဆွဲပြီး သွင်းခြင်း
+          wget https://github.com/v2fly/v2ray-core/releases/latest/download/v2ray-linux-64.zip
+          sudo apt-get update && sudo apt-get install -y unzip
+          unzip v2ray-linux-64.zip -d v2ray-folder
+          sudo cp v2ray-folder/v2ray /usr/local/bin/
+          sudo cp v2ray-folder/geoip.dat /usr/local/bin/
+          sudo cp v2ray-folder/geosite.dat /usr/local/bin/
+          sudo chmod +x /usr/local/bin/v2ray
 
-          # 2. Config ဖိုင်ဆောက်ခြင်း
+          # 2. VMess WebSocket Config ဆောက်ခြင်း (Port 80 သုံးထားသည်)
           cat <<EOF > config.json
           {
+            "log": { "loglevel": "info" },
             "inbounds": [{
-              "port": 8080,
+              "port": 80,
               "protocol": "vmess",
               "settings": {
                 "clients": [{ "id": "ad806551-2840-466c-bb55-8d5a167c3fe0" }]
@@ -45,10 +39,10 @@ jobs:
           }
           EOF
 
-          # 3. v2ray ကို Run ခြင်း
+          # 3. v2ray ကို Background မှာ Run ခြင်း
           v2ray run -config config.json &
 
-          # 4. Cloudflared သွင်းပြီး Tunnel ဖောက်ခြင်း
+          # 4. Cloudflared (Tunnel) ကို Run ခြင်း
           wget https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x cloudflared-linux-amd64
-          ./cloudflared-linux-amd64 tunnel --url http://localhost:8080
+          ./cloudflared-linux-amd64 tunnel --url http://localhost:80
