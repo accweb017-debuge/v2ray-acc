@@ -1,0 +1,41 @@
+name: V2Ray-Cloudflare-Tunnel
+on: 
+  workflow_dispatch: # Manual Run ဖို့အတွက်
+
+jobs:
+  v2ray-job:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install v2ray and Cloudflared
+        run: |
+          # 1. v2ray သွင်းခြင်း
+          curl -L https://raw.githubusercontent.com/v2fly/fscript/master/install.sh | sudo bash
+          
+          # 2. v2ray config ဖိုင်အသစ်ဆောက်ခြင်း
+          cat <<EOF > config.json
+          {
+            "inbounds": [{
+              "port": 8080,
+              "protocol": "vmess",
+              "settings": {
+                "clients": [{ "id": "ad806551-2840-466c-bb55-8d5a167c3fe0" }]
+              },
+              "streamSettings": {
+                "network": "ws",
+                "wsSettings": { "path": "/v2ray" }
+              }
+            }],
+            "outbounds": [{ "protocol": "freedom" }]
+          }
+          EOF
+          
+          # 3. v2ray ကို Background မှာ Run ရန်
+          v2ray run -config config.json &
+          
+          # 4. Cloudflared (Tunnel) ကို Download ဆွဲပြီး Run ရန်
+          wget https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x cloudflared-linux-amd64
+          ./cloudflared-linux-amd64 tunnel --url http://localhost:8080
